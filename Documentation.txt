@@ -1,0 +1,59 @@
+1. Popis projektu
+    Aplikácia simuluje Conway’s Game of Life.
+    Klient vykresľuje hraciu plochu, umožňuje:
+    anuálne zadávanie buniek,
+    krokovanie simulácie,
+    automatický režim s možnosťou zastaviť simuláciu klávesou s,
+    načítanie online patternov zo servera,
+    načítanie lokálnych patternov zo zdieľanej pamäte (SHM).
+    Server poskytuje patterny cez sockety. Pre každého klienta sa vytvorí samostatný child proces, a meria sa jeho čas behu pomocou POSIX timeru
+2. Počet procesov
+    1-Server
+    2-Deti servera (fork) – každý pripojený klient = nový proces
+    3-Klientsky proces
+    4-Pthread vláknо v klientovi na detekciu klávesy ‘s’
+    5-Proces na vytvorenie SHM (local.c)
+3. Použité technológie
+    Fork
+        Server pri každom accept() vytvorí nový child proces.
+        Child obsluhuje konkrétneho klienta, rodič čaká na ďalších.
+    Pthread
+        Klient má thread, ktorý sleduje stlačenie klávesy s pre zastavenie Auto režimu.
+    Sokety (TCP)
+        Klient - Server komunikujú cez TCP na porte 1337.
+        Klient posiela čísla (požiadavky), server vracia patterny alebo zoznam názvov.
+    IPC1: Zdieľaná pamäť SHM
+        Súbor local.c vytvorí segment SHM.
+        Klient si vie načítať lokálny pattern bez servera.
+    IPC2: Signály
+        SIGUSR1 — child oznamuje rodičovi, že klient sa odpojil.
+        SIGCHLD — rodič čistí zombie procesy.
+        SIGALRM — timer na meranie dĺžky práce klienta.
+    Časovače
+        POSIX timer v child procese servera počíta sekundy behu klienta.
+    Makefile
+        Dva Makefile súbory: jeden pre klienta (main + local), jeden pre server.
+4. Kompilácia a spustenie
+    Server
+        make
+        ./serv
+    Klient
+        make
+        ./main
+5. Stručný popis fungovania
+    Server sa spustí a čaká na pripojenia
+    Pri každom accept vytvorí nový child proces pomocou fork
+    Child proces spustí časovač a čaká na príkazy od klienta
+    Ak klient pošle hodnotu -1 server pošle zoznam názvov patternov
+    Ak klient pošle hodnotu N server pošle pattern s indexom N vo formáte 35x35
+    Keď sa klient odpojí child proces pošle rodičovi signál SIGUSR1
+    Rodič pomocou signálu SIGCHLD odstráni zombie procesy
+
+    Klient umožňuje ručné zadanie buniek
+    Klient vie vykonať jeden krok simulácie
+    Klient má automatický režim ktorý sa zastavuje klávesou s
+    Klient vie načítať patterny zo servera
+    Klient vie načítať lokálny pattern zo zdieľanej pamäte SHM
+
+    Komunikácia prebieha tak že klient pošle serveru číslo
+    Server podľa hodnoty pošle názvy patternov alebo konkrétny pattern
